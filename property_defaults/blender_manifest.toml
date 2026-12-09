@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "property_defaults"
-version = "1.7.1"
+version = "1.7.3"
 name = "Property Defaults (属性默认值)"
 tagline = "右键保存任意属性为默认值 / Right-click to save property defaults"
 maintainer = "Gowntn"
@@ -13,4 +13,7 @@ copyright = [
   "2026 Gowntn",
 ]
 
+# 权限声明：每项都必须写明用途，空表会被 Blender Extensions Platform 拒绝。
+# 本插件只会读写用户在文件浏览器里主动选定的 .json 预设包，因此只申请 files。
 [permissions]
+files = "Read and write preset pack .json files the user picks"

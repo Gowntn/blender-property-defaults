@@ -23,7 +23,7 @@
 
 # 扩展格式下 Blender 会删掉模块里的 bl_info（改用 blender_manifest.toml），
 # 所以这里不用 bl_info，版本/作者用模块常量，运行期引用才安全。
-_ADDON_VERSION = (1, 7, 1)
+_ADDON_VERSION = (1, 7, 3)
 _ADDON_AUTHOR = "Gowntn"
 _ADDON_NAME = "Property Defaults"
 
@@ -890,6 +890,7 @@ def _apply_pending(mode):
     if isinstance(settings, dict) and "auto_apply_on_load" in settings:
         prefs.auto_apply_on_load = bool(settings["auto_apply_on_load"])
 
+    _mark_prefs_dirty()
     return {"aborted": False, "added": added, "updated": updated,
             "skipped": skipped, "pack": pending.get("pack") or {}}
 
@@ -1232,6 +1233,24 @@ def _maybe_apply_on_load():
 # 数据模型
 # --------------------------------------------------------------------------
 
+def _mark_prefs_dirty():
+    """把偏好标记为已修改。
+
+    Blender 只在 preferences.is_dirty 为真时才把偏好写盘，而**修改插件偏好
+    不会自动置脏**（改普通偏好才会）。不手动标一下，退出 Blender 时这些改动
+    会全部丢失——删掉的默认值会"复活"。
+    """
+    try:
+        bpy.context.preferences.is_dirty = True
+    except (AttributeError, TypeError, RuntimeError):
+        pass
+
+
+def _on_setting_changed(self, context):
+    """插件偏好里任何一项被改动时调用。"""
+    _mark_prefs_dirty()
+
+
 class DSHPD_DefaultItem(bpy.types.PropertyGroup):
     """一条默认值记录。"""
 
@@ -1242,12 +1261,13 @@ class DSHPD_DefaultItem(bpy.types.PropertyGroup):
     prop_index: IntProperty(name=_t("数组下标"), default=-1, description=_t("-1 表示整体或标量"))
     array_length: IntProperty(name=_t("数组长度"), default=0)
     kind: EnumProperty(name=_t("值类型"), items=_KIND_ITEMS, default='FLOAT')
-    enabled: BoolProperty(name=_t("启用"), default=True)
-    value_bool: BoolProperty(name=_t("值"))
-    value_int: IntProperty(name=_t("值"))
-    value_float: FloatProperty(name=_t("值"), precision=6)
-    value_str: StringProperty(name=_t("值"))
-    value_vec: FloatVectorProperty(name=_t("值"), size=4, precision=6)
+    enabled: BoolProperty(name=_t("启用"), default=True, update=_on_setting_changed)
+    value_bool: BoolProperty(name=_t("值"), update=_on_setting_changed)
+    value_int: IntProperty(name=_t("值"), update=_on_setting_changed)
+    value_float: FloatProperty(name=_t("值"), precision=6, update=_on_setting_changed)
+    value_str: StringProperty(name=_t("值"), update=_on_setting_changed)
+    value_vec: FloatVectorProperty(name=_t("值"), size=4, precision=6,
+                                   update=_on_setting_changed)
     enum_ids: StringProperty()
     enum_names: StringProperty()
 
@@ -1395,6 +1415,7 @@ class DSHPD_OT_save_from_button(bpy.types.Operator):
 
         # 立刻应用到刚右键的这一个，给出即时反馈
         _apply_item(saved, struct)
+        _mark_prefs_dirty()
 
         message = _t("已保存：%s · %s = %s") % (_owner_display_name(saved),
                                             _prop_display_name(saved),
@@ -1468,6 +1489,7 @@ class DSHPD_OT_remove_from_button(bpy.types.Operator):
             if candidate == item:
                 prefs.defaults.remove(i)
                 break
+        _mark_prefs_dirty()
         self.report({"INFO"}, _t("已移除该默认值"))
         return {"FINISHED"}
 
@@ -1486,6 +1508,7 @@ class DSHPD_OT_delete_item(bpy.types.Operator):
         if prefs is None or not (0 <= self.index < len(prefs.defaults)):
             return {"CANCELLED"}
         prefs.defaults.remove(self.index)
+        _mark_prefs_dirty()
         return {"FINISHED"}
 
 
@@ -1898,6 +1921,7 @@ class DSHPD_AddonPreferences(bpy.types.AddonPreferences):
     auto_apply_on_load: BoolProperty(
         name=_t("新建工程时自动应用"),
         default=False,
+        update=_on_setting_changed,
         description=(_t("新建工程（含启动时的默认场景）后，自动把已保存的默认值"
                      "套用到该工程里已有的同类数据上。打开已有工程不受影响")),
     )

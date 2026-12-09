@@ -3,6 +3,28 @@
 All notable changes to this project.
 Format based on [Keep a Changelog](https://keepachangelog.com/); versioning is [SemVer](https://semver.org/).
 
+## [1.7.3] — 2026-12-09
+
+### Fixed
+- **Deleted defaults came back after restarting Blender.** Add-on preferences never set
+  `bpy.context.preferences.is_dirty`, and Blender only writes the preference file on exit when
+  that flag is set — so every change made in the panel (delete, edit value, toggle, toggle the
+  auto-apply switch, import) was silently discarded. Measured on Blender 5.3:
+
+  | change | sets dirty |
+  |---|---|
+  | a regular preference (e.g. UI scale) | yes |
+  | an add-on preference (bool / collection / item) | **no** |
+
+  The add-on now marks the preferences dirty explicitly after every mutation, and via `update`
+  callbacks on the editable item properties.
+## [1.7.2] — 2026-12-09
+
+### Fixed
+- **Blender Extensions Platform rejected the manifest**: an empty `[permissions]` table is not
+  accepted — every permission needs a key and a reason (max 64 characters).
+  The add-on now declares `files` with a short justification, since it reads and writes the
+  preset-pack `.json` files the user picks in the file browser.
 ## [1.7.1] — 2026-12-09
 
 ### Fixed
