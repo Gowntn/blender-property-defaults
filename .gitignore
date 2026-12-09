@@ -1,0 +1,19 @@
+# 构建产物
+dist/
+
+# 本地测试残留
+_pkgtest/
+__pycache__/
+*.py[cod]
+*.blend1
+*.blend2
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
