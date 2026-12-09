@@ -1,0 +1,98 @@
+name: Build & Release
+
+# 推送到 main 时自动跑：读版本号 → 构建扩展包 → 校验 → 建 Release
+# 如果该版本的 Release 已经存在，则跳过（不会重复发布）
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # 也可以在 Actions 页面手动点一下运行
+
+permissions:
+  contents: write      # 创建 Release 需要写权限
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # ---- 1. 从 manifest 读版本号 ----
+      - name: Read version
+        id: ver
+        run: |
+          VERSION=$(grep -m1 '^version' property_defaults/blender_manifest.toml \
+                    | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION"     >> "$GITHUB_OUTPUT"
+          echo "版本号: $VERSION"
+
+      # ---- 2. 版本号一致性检查：manifest 与 __init__.py 必须一致 ----
+      - name: Check version consistency
+        run: |
+          MANIFEST=$(grep -m1 '^version' property_defaults/blender_manifest.toml \
+                     | sed -E 's/.*"([^"]+)".*/\1/')
+          EXPECTED="($(echo "$MANIFEST" | sed 's/\./, /g'))"
+          PYLINE=$(grep -m1 '^_ADDON_VERSION' property_defaults/__init__.py \
+                   | sed -E 's/.*= *//' | sed -E 's/[[:space:]]+$//')
+          echo "manifest : $MANIFEST  -> $EXPECTED"
+          echo "python   : $PYLINE"
+          if [ "$PYLINE" != "$EXPECTED" ]; then
+            echo "::error::版本号不一致，请同步修改 blender_manifest.toml 和 __init__.py 的 _ADDON_VERSION"
+            exit 1
+          fi
+
+      # ---- 3. 该版本的 Release 是否已存在 ----
+      - name: Check existing release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.ver.outputs.tag }}" >/dev/null 2>&1; then
+            echo "exists=true"  >> "$GITHUB_OUTPUT"
+            echo "Release ${{ steps.ver.outputs.tag }} 已存在，本次跳过"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # ---- 4. 安装 Blender（用官方扩展打包工具）----
+      # Blender 升级后，把下面的版本号换成对应目录即可：
+      # https://download.blender.org/release/
+      - name: Install Blender
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          BLENDER_VER=5.3.0
+          BLENDER_DIR=Blender5.3
+          URL="https://download.blender.org/release/${BLENDER_DIR}/blender-${BLENDER_VER}-linux-x64.tar.xz"
+          echo "下载: $URL"
+          curl -fsSL -o /tmp/blender.tar.xz "$URL"
+          mkdir -p /opt/blender
+          tar -xf /tmp/blender.tar.xz -C /opt/blender --strip-components=1
+          /opt/blender/blender --version
+
+      # ---- 5. 构建扩展包 ----
+      - name: Build extension
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          /opt/blender/blender --command extension build \
+            --source-dir property_defaults \
+            --output-dir dist
+          ls -lh dist/
+
+      # ---- 6. 官方校验 ----
+      - name: Validate extension
+        if: steps.check.outputs.exists == 'false'
+        run: /opt/blender/blender --command extension validate dist/*.zip
+
+      # ---- 7. 创建 Release 并附上 zip ----
+      - name: Create release
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.ver.outputs.tag }}" dist/*.zip \
+            --title "${{ steps.ver.outputs.version }}" \
+            --target "${{ github.sha }}" \
+            --generate-notes
