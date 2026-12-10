@@ -206,3 +206,90 @@ print("OK")
 for f in sorted(os.listdir(OUT)):
     p = os.path.join(OUT, f)
     print(f, os.path.getsize(p))
+
+
+# ------------------------------------------------------------------ Superhive 用 2:1 封面
+def make_featured_2to1():
+    W, H = 1600, 800
+    img = vgrad(W, H, (24, 32, 40), (13, 18, 23)).convert("RGB")
+    d = ImageDraw.Draw(img)
+    for gy in range(0, H, 40):
+        for gx in range(0, W, 40):
+            d.point((gx, gy), fill=(32, 42, 52))
+
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse([-300, -340, 420, 240], fill=(232, 125, 13, 16))
+    img = Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB")
+    d = ImageDraw.Draw(img)
+
+    f_title = pick(FONTS_BOLD, 70)
+    f_sub = pick(FONT_CJK, 34)
+    f_body = pick(FONTS, 23)
+    f_small = pick(FONTS, 18)
+    f_row = pick(FONTS, 21)
+    f_rowb = pick(FONTS_BOLD, 21)
+
+    x = 78
+    d.text((x, 108), "Property Defaults", font=f_title, fill=WHITE, anchor="la")
+    d.text((x, 196), "属性默认值", font=f_sub, fill=ACCENT, anchor="la")
+
+    y = 296
+    for line in (
+        "Right-click any property  →  Save as Default",
+        "New materials pick it up automatically",
+        "Preset packs with conflict check",
+    ):
+        d.ellipse([x + 2, y + 8, x + 10, y + 16], fill=ACCENT)
+        d.text((x + 24, y), line, font=f_body, fill=(196, 210, 221), anchor="la")
+        y += 52
+
+    d.text((x, 700), "Blender 5.3+   ·   GPL-3.0-or-later   ·   github.com/Gowntn/blender-property-defaults",
+           font=f_small, fill=(110, 128, 143), anchor="la")
+
+    px0, py0, px1, py1 = 800, 70, 1520, 730
+    d.rounded_rectangle([px0, py0, px1, py1], radius=22, fill=CARD, outline=CARD_LINE, width=2)
+    d.text((px0 + 26, py0 + 22), "Preferences  »  Add-ons", font=f_row, fill=GREY, anchor="la")
+    d.line([px0 + 26, py0 + 62, px1 - 26, py0 + 62], fill=CARD_LINE, width=2)
+
+    def fit(text, font, max_w):
+        if d.textbbox((0, 0), text, font=font)[2] <= max_w:
+            return text
+        while text and d.textbbox((0, 0), text + "…", font=font)[2] > max_w:
+            text = text[:-1]
+        return text + "…"
+
+    def row(yy, name, value):
+        d.rounded_rectangle([px0 + 26, yy + 5, px0 + 46, yy + 25], radius=5, fill=(70, 88, 103))
+        d.line([px0 + 31, yy + 15, px0 + 36, yy + 21], fill=WHITE, width=3)
+        d.line([px0 + 36, yy + 21, px0 + 43, yy + 10], fill=WHITE, width=3)
+
+        tw = d.textbbox((0, 0), value, font=f_row)[2]
+        cx1 = px1 - 120
+        cx0 = cx1 - tw - 26
+        d.rounded_rectangle([cx0, yy - 1, cx1, yy + 29], radius=7, fill=(38, 50, 60), outline=(58, 74, 88))
+        d.text((cx0 + 13, yy + 3), value, font=f_row, fill=(214, 226, 235), anchor="la")
+
+        label_x = px0 + 58
+        d.text((label_x, yy), fit(name, f_row, cx0 - label_x - 18), font=f_row, fill=(150, 165, 178), anchor="la")
+        d.text((px1 - 78, yy + 2), "Apply", font=f_row, fill=(120, 150, 172), anchor="la")
+
+    def group(yy, label):
+        d.text((px0 + 26, yy), label, font=f_rowb, fill=ACCENT, anchor="la")
+
+    group(py0 + 92, "Material (2)")
+    row(py0 + 130, "Displacement Method", "Displacement and Bump")
+    row(py0 + 178, "Principled BSDF » Metallic", "0.85")
+    group(py0 + 240, "Point Light (1)")
+    row(py0 + 278, "Energy", "30.0")
+    group(py0 + 340, "Camera (1)")
+    row(py0 + 378, "Lens", "35 mm")
+
+    d.rounded_rectangle([px0 + 26, py1 - 72, px1 - 26, py1 - 26], radius=9, fill=ACCENT)
+    label = "Apply All to Current File"
+    tw = d.textbbox((0, 0), label, font=f_rowb)[2]
+    d.text(((px0 + px1 - tw) // 2, py1 - 64), label, font=f_rowb, fill=(20, 20, 20), anchor="la")
+
+    img.save(os.path.join(OUT, "featured_1600x800_superhive.png"), quality=95)
+
+
+make_featured_2to1()

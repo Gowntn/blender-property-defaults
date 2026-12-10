@@ -23,7 +23,7 @@
 
 # 扩展格式下 Blender 会删掉模块里的 bl_info（改用 blender_manifest.toml），
 # 所以这里不用 bl_info，版本/作者用模块常量，运行期引用才安全。
-_ADDON_VERSION = (1, 7, 3)
+_ADDON_VERSION = (1, 7, 4)
 _ADDON_AUTHOR = "Gowntn"
 _ADDON_NAME = "Property Defaults"
 
@@ -31,6 +31,7 @@ import datetime
 import json
 import os
 import re
+import traceback
 
 import bpy
 from bpy.app.handlers import persistent
@@ -370,26 +371,30 @@ def _ensure_ready():
     return True
 
 
-_init_attempts = 0
+# 轮询间隔：新建数据块后最多 0.25 秒套用默认值；
+# 没有保存任何默认值时降到 1 秒，几乎不产生开销。
+_POLL_INTERVAL = 0.25
+_IDLE_INTERVAL = 1.0
 
 
-def _ensure_ready_timer():
-    """定时器里重试初始化：安装插件时的那一瞬间 bpy.data 是受限的。"""
-    global _init_attempts
-    if _ensure_ready():
-        _init_attempts = 0
-        _maybe_apply_on_load()
-        return None
-    _init_attempts += 1
-    if _init_attempts > 200:
-        print(_t("[属性默认值] 多次重试后仍无法初始化，插件不会自动生效"))
-        return None
-    return 0.1
+def _poll_tick():
+    """轻量轮询：负责初始化 + 检测新建的数据块。
 
+    刻意不使用 depsgraph handler —— 那会在每次依赖图求值时触发，
+    而我们只需要隔一会儿比较几个集合的长度，开销小得多。
+    """
+    if not _READY and not _ensure_ready():
+        return _POLL_INTERVAL
 
-def _schedule_init():
-    if not bpy.app.timers.is_registered(_ensure_ready_timer):
-        bpy.app.timers.register(_ensure_ready_timer, first_interval=0.0)
+    prefs = _prefs()
+    if prefs is None or not len(prefs.defaults):
+        return _IDLE_INTERVAL
+
+    try:
+        _scan_for_new_datablocks(prefs)
+    except Exception:  # 定时器里抛异常会被注销，这里兜住
+        traceback.print_exc()
+    return _POLL_INTERVAL
 
 
 def _array_len(rna_prop):
@@ -1989,15 +1994,10 @@ def _init_snapshot():
     return True
 
 
-@persistent
-def _on_depsgraph_update(scene=None, depsgraph=None):
+def _scan_for_new_datablocks(prefs):
+    """比较集合长度，把新建的数据块找出来并套用默认值。"""
     global _APPLYING
     if _APPLYING:
-        return
-    if not _READY and not _ensure_ready():
-        return
-    prefs = _prefs()
-    if prefs is None or not len(prefs.defaults):
         return
 
     for coll_name in _watched_collections(prefs):
@@ -2036,10 +2036,8 @@ def _on_load_post(*args):
     global _READY, _TYPE_MAP
     _READY = False
     _TYPE_MAP = {}
-    if not _ensure_ready():
-        _schedule_init()
-        return
-    _maybe_apply_on_load()
+    if _ensure_ready():
+        _maybe_apply_on_load()
 
 
 # --------------------------------------------------------------------------
@@ -2074,7 +2072,6 @@ def register():
     else:
         _menu.append(_draw_button_context_menu)
 
-    bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph_update)
     bpy.app.handlers.load_post.append(_on_load_post)
 
     # 安装插件的那一瞬间 bpy.data 仍是受限的，初始化要等回到正常上下文
@@ -2083,10 +2080,14 @@ def register():
     except Exception:  # 初始化问题绝不能阻断插件启用
         print(_t("[属性默认值] 初始化延后处理"))
         ready = False
+
     if ready:
         _maybe_apply_on_load()
-    else:
-        _schedule_init()
+
+    # 用定时器而不是 depsgraph handler 来发现新建的数据块
+    if not bpy.app.timers.is_registered(_poll_tick):
+        bpy.app.timers.register(_poll_tick, first_interval=_POLL_INTERVAL,
+                                persistent=True)
 
 
 def unregister():
@@ -2094,12 +2095,11 @@ def unregister():
     _READY = False
 
     try:
-        bpy.app.timers.unregister(_ensure_ready_timer)
+        bpy.app.timers.unregister(_poll_tick)
     except (ValueError, RuntimeError):
         pass
 
     for handler, handler_list in (
-        (_on_depsgraph_update, bpy.app.handlers.depsgraph_update_post),
         (_on_load_post, bpy.app.handlers.load_post),
     ):
         try:

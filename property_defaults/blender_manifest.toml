@@ -1,12 +1,12 @@
 schema_version = "1.0.0"
 
 id = "property_defaults"
-version = "1.7.3"
+version = "1.7.4"
 name = "Property Defaults (属性默认值)"
 tagline = "右键保存任意属性为默认值 / Right-click to save property defaults"
 maintainer = "Gowntn"
 type = "add-on"
-tags = ["Material", "User Interface", "Pipeline"]
+tags = ["User Interface"]
 blender_version_min = "5.3.0"
 license = ["SPDX:GPL-3.0-or-later"]
 copyright = [

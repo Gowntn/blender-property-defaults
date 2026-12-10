@@ -3,6 +3,15 @@
 All notable changes to this project.
 Format based on [Keep a Changelog](https://keepachangelog.com/); versioning is [SemVer](https://semver.org/).
 
+## [1.7.4] — 2026-12-10
+
+### Changed
+- **Replaced the `depsgraph_update_post` handler with a lightweight timer.**
+  New data-blocks are now detected by a 0.25 s poll that only compares collection lengths;
+  nothing runs during depsgraph evaluation any more. Behaviour is unchanged: new materials,
+  lights and objects still pick up their defaults within a fraction of a second.
+- Removed the install section from the store description (the platform installs extensions itself).
+- Manifest tags reduced to `User Interface` (dropped `Material` and `Pipeline`).
 ## [1.7.3] — 2026-12-09
 
 ### Fixed

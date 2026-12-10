@@ -5,19 +5,12 @@ and every new data-block of that type picks it up automatically.
 Blender 没有「把某个值设为以后所有新数据的默认值」的通用机制。这个扩展补上了它：
 在任意可写属性上右键，把当前值存为默认值，之后新建的同类数据会自动套用。
 
-## Install / 安装
-
-**Blender 5.3 or newer** — `Preferences ▸ Get Extensions` → search **Property Defaults** → **Install**.
-The settings panel is at `Preferences ▸ Add-ons ▸ Property Defaults`.
-
-**需要 Blender 5.3 或更新版本** — `偏好设置 ▸ 获取扩展` → 搜索 **Property Defaults** → **安装**。
-设置面板在 `偏好设置 ▸ 插件 ▸ 属性默认值`。
-
 ## Quick start / 快速上手
 
 - Right-click any property → **Save as Default** — 在任意属性上右键 → **保存为默认值**
 - Create a new material, light or object; it already uses that value — 新建材质、灯光或物体，它已经用上了这个值
-- Everything is managed in the preferences panel — 所有条目都在偏好面板里统一管理
+- Everything is managed in `Preferences ▸ Add-ons ▸ Property Defaults` —
+  所有条目都在 `偏好设置 ▸ 插件 ▸ 属性默认值` 里统一管理
 
 ## Features / 功能
 
